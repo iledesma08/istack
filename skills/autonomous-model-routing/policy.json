@@ -5,8 +5,8 @@
     "claude-opus": ["complex", "hardest"]
   },
   "roles": {
-    "scout": { "floor": 33, "for": "scans, logs, external docs, routine Markdown" },
-    "simple": { "floor": 34, "for": "bounded or mechanical edits, unit tests, exact-value tweaks" },
+    "scout": { "floor": 33, "prefer": ["muse-ember"], "for": "scans, logs, external docs, routine Markdown" },
+    "simple": { "floor": 34, "prefer": ["muse-ember"], "for": "bounded or mechanical edits, unit tests, exact-value tweaks" },
     "implement": { "floor": 48, "prefer": ["gemini-helium"], "for": "small features and edits that need some judgment" },
     "complex": { "floor": 56, "for": "architecture, root causes, multi-file work, review, creative direction" },
     "hardest": { "floor": 56, "pick": "score", "for": "TASK-DEEP, or complex already failed" }
@@ -25,6 +25,7 @@
       "models": "^opencode-go/(?!.*-free$)",
       "windows": "^go_",
       "families": ["deepseek-flash", "muse-ember"],
+      "effortByFamily": { "muse-ember": "max" },
       "costFactor": 0.1,
       "why": "OpenCode Go: 10 USD a month cover 100 USD of DeepSeek at list price (Muse Ember: 60 USD)"
     },
@@ -34,6 +35,7 @@
       "models": "^opencode(-go)?/.*-free$",
       "windows": "^(?!go_)",
       "families": ["deepseek-flash", "muse-ember"],
+      "effortByFamily": { "muse-ember": "max" },
       "costFactor": 0
     },
     {

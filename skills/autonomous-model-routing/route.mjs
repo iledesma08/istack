@@ -111,8 +111,10 @@ export function candidates({ policy, providers, data, now }) {
       const { vendor, efforts } = data.scores[source];
       const fam = family(m.slug);
       const cap = EFFORTS.indexOf(lane.maxEffortByFamily?.[fam] ?? lane.maxEffort ?? policy.maxEffort);
+      const wanted = lane.effortByFamily?.[fam];
+      const pinned = efforts[wanted] && option.options.some((o) => o.id === wanted) ? wanted : undefined;
       for (const { id: effort } of option.options) {
-        if (!efforts[effort] || EFFORTS.indexOf(effort) > cap) continue;
+        if (!efforts[effort] || (pinned ? effort !== pinned : EFFORTS.indexOf(effort) > cap)) continue;
         rows.push({
           target: { providerInstanceId: lane.provider, model: m.slug, options: { [option.id]: effort } },
           door,
@@ -139,19 +141,14 @@ export function rank(rows, role, { not, needs = [], now = Date.now(), roleName, 
     .filter((r) => r.vendor !== not && needs.every((n) => r.inputs.includes(n)))
     .filter((r) => !roleName || !reserve[r.family] || reserve[r.family].includes(roleName));
   const peak = isDeepSeekPeak(now);
-  const paidByState = new Map();
-  if (!peak) {
-    for (const r of eligible) {
-      if (r.family === "deepseek-flash" && r.target.model.startsWith("opencode-go/") && r.cost > 0) {
-        const prev = paidByState.get(r.quota);
-        if (prev === undefined || r.cost < prev) paidByState.set(r.quota, r.cost);
-      }
-    }
+  // A free model goes right after its paid Go twin, except DeepSeek at peak, when Go charges double.
+  const paidTwin = new Map();
+  const twin = (r) => `${r.family} ${r.quota}`;
+  for (const r of eligible) {
+    if (!r.target.model.startsWith("opencode-go/") || !r.cost || (peak && r.family === "deepseek-flash")) continue;
+    paidTwin.set(twin(r), Math.min(r.cost, paidTwin.get(twin(r)) ?? Infinity));
   }
-  const sortCost = (r) =>
-    !peak && r.family === "deepseek-flash" && r.cost === 0 && paidByState.has(r.quota)
-      ? paidByState.get(r.quota)
-      : r.cost;
+  const sortCost = (r) => (r.cost === 0 && paidTwin.has(twin(r)) ? paidTwin.get(twin(r)) + 1e-9 : r.cost);
   const preferRank = (r) => {
     if (!role.prefer?.length) return 0;
     const i = role.prefer.indexOf(r.family);

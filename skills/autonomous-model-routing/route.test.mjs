@@ -181,3 +181,39 @@ test("monthly quota window is ok early in the month and scarce when behind pace"
   assert.equal(check(2), "ok");
   assert.equal(check(70), "scarce");
 });
+
+test("Muse Ember on Go goes before its free twin, and first even at DeepSeek peak", () => {
+  const lanes = [
+    { provider: "opencode", models: "^opencode-go/(?!.*-free$)", windows: "^go_", families: ["deepseek-flash", "muse-ember"], costFactor: 0.1 },
+    { provider: "opencode", models: "^opencode(-go)?/.*-free$", windows: "^(?!go_)", families: ["deepseek-flash", "muse-ember"], costFactor: 0 },
+  ];
+  const slugs = ["opencode/muse-ember-1.1-free", "opencode-go/muse-ember-1.1", "opencode-go/deepseek-v4.1-flash", "opencode/deepseek-v4.1-flash-free"];
+  const scores = parseScores([
+    row("DeepSeek V4.1 Flash (High)", "DeepSeek", 37, 1.14),
+    row("Muse Ember 1.1 (High)", "Meta", 34, 0.066),
+    row("Muse Ember 1.1 (xHigh)", "Meta", 36, 0.08),
+  ]);
+  const order = (at, goUsed = 0) => {
+    const opencode = provider(slugs, ["high", "xhigh"], [{ id: "go_weekly", usedPercent: goUsed, resetsAt: "2026-12-28T00:00:00Z" }]);
+    const { rows } = candidates({ policy: { maxEffort: "xhigh", lanes }, providers: { opencode }, data: { scores, inputs: {}, released: {} }, now });
+    return rank(rows, { floor: 33, prefer: ["muse-ember"] }, { now: at }).map((r) => r.target.model);
+  };
+  const [museFree, museGo, deepGo, deepFree] = slugs;
+  assert.deepEqual(order(Date.parse("2026-12-22T05:00:00Z")), [museGo, museFree, deepGo, deepFree]);
+  assert.deepEqual(order(Date.parse("2026-12-22T07:00:00Z")), [museGo, museFree, deepFree, deepGo]);
+  assert.deepEqual(order(Date.parse("2026-12-22T05:00:00Z"), 100), [museFree, deepFree]);
+});
+
+test("effortByFamily pins an effort above the cap, and falls back to the normal rule when it is not offered", () => {
+  const lanes = [{ provider: "opencode", families: ["muse-ember", "deepseek-flash"], effortByFamily: { "muse-ember": "max" } }];
+  const scores = [
+    row("Muse Ember 1.1 (High)", "Meta", 34, 0.066),
+    row("Muse Ember 1.1 (Max)", "Meta", 37, 0.093),
+    row("DeepSeek V4.1 Flash (High)", "DeepSeek", 37, 1.14),
+    row("DeepSeek V4.1 Flash (Max)", "DeepSeek", 40, 1.17),
+  ];
+  const slugs = ["opencode-go/muse-ember-1.1", "opencode-go/deepseek-v4.1-flash"];
+  const efforts = (offered) => pick({ opencode: provider(slugs, offered) }, lanes, scores, 33).map((r) => r.effort);
+  assert.deepEqual(efforts(["high", "max"]), ["max", "high"]);
+  assert.deepEqual(efforts(["high"]), ["high", "high"]);
+});

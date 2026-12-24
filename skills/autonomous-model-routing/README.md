@@ -24,13 +24,14 @@ Or clone `iledesma08/istack` and copy or link `skills/autonomous-model-routing` 
 1. In `policy.json`, edit the `families` of each lane. These are the models the agent may use. Versions are left out on purpose: `claude-opus` means the newest Opus that T3 Code lists.
 2. Set `floor` for each role. It is the lowest Artificial Analysis Intelligence Index you accept for that work.
 3. Set `costFactor` for a lane when you know what your plan charges per dollar of list-price usage. OpenCode Go is 0.1, because 10 USD cover 100 USD of DeepSeek. `agentrouter/*` and `ccad/*` are custom providers from my OpenCode config and will not exist in yours; `ccad` is a university service for non-commercial work only.
-4. To have the agent use it without being asked, add a line to your `AGENTS.md` or `CLAUDE.md`:
+4. Set `effortByFamily` in a lane to pin one effort for a family. Otherwise the script takes the cheapest effort that reaches the floor.
+5. To have the agent use it without being asked, add a line to your `AGENTS.md` or `CLAUDE.md`:
 
    > For non-trivial work, route per the `autonomous-model-routing` skill and dispatch with `delegate_task`.
 
 ## How a model is picked
 
-`node route.mjs implement` keeps the approved models this machine can reach, drops the ones without quota, and keeps those at or above the role's floor. It sorts them by cost per task. Cost per task beats price per token because a model with expensive tokens can finish with fewer of them.
+`node route.mjs implement` keeps the approved models this machine can reach, drops the ones without quota, and keeps those at or above the role's floor. It puts the families in the role's `prefer` list first and sorts the rest by cost per task. A free model goes right after its paid OpenCode Go version. Cost per task beats price per token because a model with expensive tokens can finish with fewer of them.
 
 A new version of an approved family is used as soon as T3 Code lists it. Until it has a score, it borrows the numbers of the version it replaces. A new family is only listed by `route.mjs --proposals`.
 

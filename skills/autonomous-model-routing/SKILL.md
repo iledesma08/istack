@@ -18,7 +18,7 @@ description: Route non-trivial coding, architecture, debugging, testing, review,
   It prints `delegate_task` targets, effort included, in the order to try them. Take the first and state which model ran. Do not swap in a model from memory.
 - **If the script fails:** say so, call `orchestrator_capabilities`, and use the newest Claude Sonnet or Gemini Neon it lists.
 - **OpenCode limits:** T3 Code reports paid OpenCode Go quota (`go_rolling`, `go_weekly`, `go_monthly`), so the script skips paid `opencode-go/*` when Go is spent. It reports no daily free limit: on `Free usage limit reached` or `OpenCode Go is active`, skip the DeepSeek and Muse Ember `*-free` targets until reset (their paid `opencode-go/*` versions and `opencode/iceman-free` stay usable). A single transient `429` is not exhaustion.
-- **DeepSeek peak** (double price; Mon-Fri 01:00-04:00 and 06:00-10:00 UTC): the script puts `opencode-go/deepseek-v4.1-flash` first off-peak and `opencode/deepseek-v4.1-flash-free` first on-peak. On inputs near the free model's 200K ctx limit, pick Go instead.
+- **DeepSeek peak** (double price; Mon-Fri 01:00-04:00 and 06:00-10:00 UTC): of the two DeepSeek targets, the script puts `opencode-go/deepseek-v4.1-flash` ahead off-peak and `opencode/deepseek-v4.1-flash-free` ahead on-peak. On inputs near the free model's 200K ctx limit, pick Go instead.
 - **Claude caps & reservation:** `policy.json` caps `claude-sonnet` at `medium` (`opus` `low` beats its `high` at equal cost) and reserves `claude-opus` for `complex` and `hardest`. Prefer `claudeAgent` over `antigravity/claude-*`.
 - **Claude safeguards:** add `--not anthropic` for offensive security, binary analysis, biology, LLM pretraining, and research in cryptography, number theory or complexity; Claude re-runs flagged requests on an older model. Secure coding, source-level vulnerability review and routine crypto engineering follow the row as written.
 - **Allowlist:** dispatch only the script's targets and the models named in this skill. `route.mjs --proposals` lists other families that would earn a place; suggest them, never use them unasked.
@@ -27,7 +27,7 @@ description: Route non-trivial coding, architecture, debugging, testing, review,
   - `ccad/qwen4-35b`: free UNC academic service, 512K ctx, no SLA; non-commercial work only.
   - `codex/gpt-6.3-astra`: verify its factual and external claims (AA-Omniscience 64%).
   - `agentrouter/deepseek-v4.1-flash`: fallback lane in `policy.json` (`low|medium|high` only).
-- Use `max` or `persistent` effort only when explicitly requested on `TASK-DEEP`.
+- Use the effort the script prints. Raise it to `max` or `persistent` only when explicitly requested on `TASK-DEEP`.
 
 ## Task Routing & Required Skills
 
