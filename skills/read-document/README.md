@@ -26,9 +26,19 @@ sudo apt install poppler-utils tesseract-ocr tesseract-ocr-spa
 uv tool install 'markitdown[pdf,pptx,docx,xlsx]'
 ```
 
+On Windows, with [uv](https://docs.astral.sh/uv/):
+
+```powershell
+winget install oschwartz10612.Poppler
+winget install UB-Mannheim.TesseractOCR
+uv tool install 'markitdown[pdf,pptx,docx,xlsx]'
+```
+
+Then add the Tesseract folder to `PATH`, and save [`spa.traineddata`](https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/spa.traineddata) in its `tessdata` folder to read Spanish.
+
 Without root, for example in a container, run [`scripts/install_tools.sh`](scripts/install_tools.sh). It needs `curl` and `uv`.
 
-It also needs Python 3.9 or newer. It has been used on Linux only (x86-64 and ARM64).
+It also needs Python 3.9 or newer. It has been used on Linux (x86-64 and ARM64) and Windows 11.
 
 ## Use
 

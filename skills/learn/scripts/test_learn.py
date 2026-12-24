@@ -278,7 +278,7 @@ class LearnTests(unittest.TestCase):
 
     def test_a_topic_that_cannot_be_saved_takes_the_others_back(self):
         self.run_('new', 'other')
-        (self.root / 'other/lessons/0001-a.html').write_text((self.ws / 'lessons/0001-a.html').read_text())
+        (self.root / 'other/lessons/0001-a.html').write_text((self.ws / 'lessons/0001-a.html').read_text('utf-8'))
         both = self.block()
         both['answers'].append(self.answer(topic='other', stamp='o'))
         real = learn.os.replace
@@ -294,6 +294,7 @@ class LearnTests(unittest.TestCase):
         self.assertEqual(learn.load_cards(self.ws)['cards'], {})
         self.assertEqual(list(self.ws.glob('.cards-*')), [])
 
+    @unittest.skipIf(os.name == 'nt', 'creating links needs a privilege on Windows')
     def test_a_link_to_a_topic_is_not_a_second_topic(self):
         (self.root / 'alias').symlink_to(self.ws)
         self.assertEqual(learn.topics(self.root), ['topic'])
@@ -374,7 +375,7 @@ class LearnTests(unittest.TestCase):
     def test_two_lessons_cannot_share_an_exercise(self):
         self.send(('0001-q1', 'good', 'think'))
         self.lesson([item('0001-q1')])
-        (self.ws / 'lessons/0001-copy.html').write_text((self.ws / 'lessons/0001-a.html').read_text())
+        (self.ws / 'lessons/0001-copy.html').write_text((self.ws / 'lessons/0001-a.html').read_text('utf-8'))
         self.assertIn('TWICE 0001-q1: in 0001-a and 0001-copy', self.run_('status', 'topic')[1])
         self.assertEqual(self.run_('same', 'topic', '0001-q1')[0], 2)
         self.assertEqual(self.paste(self.block('copy'))[0], 2)
@@ -440,7 +441,7 @@ class LearnTests(unittest.TestCase):
 
     def test_a_page_with_two_sets_of_exercises_is_refused(self):
         path = self.ws / 'lessons/0001-a.html'
-        path.write_text(path.read_text() * 2)
+        path.write_text(path.read_text('utf-8') * 2)
         with self.assertRaises(learn.Problem):
             learn.exercises(path)
 
@@ -464,15 +465,16 @@ class LearnTests(unittest.TestCase):
         glb = self.root / 'motor.glb'
         glb.write_bytes(b'glTF' + bytes(4) + (20 + len(scene)).to_bytes(4, 'little') + len(scene).to_bytes(4, 'little') + b'JSON' + scene)
         self.assertIn('parts: rotor', self.run_('model', 'topic', str(glb))[1])
-        good = (self.ws / 'assets/motor.js').read_text()
+        good = (self.ws / 'assets/motor.js').read_text('utf-8')
         self.assertIn('LEARN_MODELS', good)
         glb.write_bytes(b'glTF')
         self.assertEqual(self.run_('model', 'topic', str(glb))[0], 2)
-        self.assertEqual((self.ws / 'assets/motor.js').read_text(), good)
+        self.assertEqual((self.ws / 'assets/motor.js').read_text('utf-8'), good)
 
+    @unittest.skipIf(os.name == 'nt', 'creating links needs a privilege on Windows')
     def test_the_site_holds_only_what_its_pages_use(self):
         path, site = self.ws / 'lessons/0001-a.html', self.root / '_site'
-        body = path.read_text()
+        body = path.read_text('utf-8')
         head = '<html><head><title>T</title></head><!-- old proof -->'
         (self.ws / 'MISSION.md').write_text('# Mission: private retake')
         (self.ws / 'NOTES.md').write_text('private')
@@ -483,16 +485,16 @@ class LearnTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(sorted(str(p.relative_to(site)) for p in (site / 'topic').rglob('*') if p.is_file()),
                          ['topic/assets/used.svg', 'topic/lessons/0001-a.html'])
-        page = (site / 'topic/lessons/0001-a.html').read_text()
+        page = (site / 'topic/lessons/0001-a.html').read_text('utf-8')
         self.assertNotIn('proof', page)
-        self.assertNotIn('retake', (site / 'index.html').read_text())
+        self.assertNotIn('retake', (site / 'index.html').read_text('utf-8'))
         self.assertTrue((site / '.nojekyll').is_file())
         (self.ws / 'assets/notes.svg').symlink_to(self.ws / 'NOTES.md')
         for bad in ('<a href="../NOTES.md">n</a>', '<p>/home/ana/tp</p>', '<img src="../assets/notes.svg">', '<a href="../../../x.html">x</a>',
                     '<script type="text/plain" data-code="a.py" data-from="1">x</script>'):
             path.write_text(head + bad + body)
             self.assertNotEqual(self.run_('site', 'topic')[0], 0, bad)
-            self.assertNotIn(bad, (site / 'topic/lessons/0001-a.html').read_text())  # the good copy stays
+            self.assertNotIn(bad, (site / 'topic/lessons/0001-a.html').read_text('utf-8'))  # the good copy stays
         path.write_text(head + body)
         (self.ws / 'SOURCES.md').write_text('Repo: /x @ abc\n')
         self.assertEqual(self.run_('site', 'topic')[0], 2)
@@ -512,22 +514,22 @@ class LearnTests(unittest.TestCase):
         for name in ('small', 'big', 'back'):
             (self.ws / f'assets/{name}.svg').write_text('<svg/>')
         path.write_text('<head><!-- <title>secret</title> --><title>Addition</title></head><img src=../assets/a.SVG><picture><source srcset="../assets/small.svg 1x, ../assets/big.svg 2x"></picture>'
-                        '<p style="background:url(../assets/back.svg)"></p>' + path.read_text())
+                        '<p style="background:url(../assets/back.svg)"></p>' + path.read_text('utf-8'))
         self.assertEqual(self.run_('site', 'topic')[0], 0)
         made = [p for p in site.rglob('*') if p.is_file() and '_kit' not in p.parts]
-        self.assertFalse([p for p in made if 'secret' in p.read_text()])
-        self.assertIn('Addition', (site / 'index.html').read_text())
+        self.assertFalse([p for p in made if 'secret' in p.read_text('utf-8')])
+        self.assertIn('Addition', (site / 'index.html').read_text('utf-8'))
         self.assertEqual({p.stem for p in made if p.suffix.lower() == '.svg'}, {'a', 'small', 'big', 'back'})
-        path.write_text(path.read_text() + '<script src="../../_kit/old-helper.js"></script>')
+        path.write_text(path.read_text('utf-8') + '<script src="../../_kit/old-helper.js"></script>')
         (self.root / '_kit/old-helper.js').write_text('')
         self.assertEqual(self.run_('site', 'topic')[0], 1)
 
     def test_proofs_are_removed_however_the_script_is_written(self):
         path = self.ws / 'lessons/0001-a.html'
-        path.write_text("<head></head><!-- " + path.read_text() + " --><script id='exercises' type='application/json'>" + json.dumps([item('0001-q1', prompt='live')]) + '</script>')
+        path.write_text("<head></head><!-- " + path.read_text('utf-8') + " --><script id='exercises' type='application/json'>" + json.dumps([item('0001-q1', prompt='live')]) + '</script>')
         self.assertIn('live', self.run_('blind', str(path))[1])
         self.assertEqual(self.run_('site', 'topic')[0], 0)
-        self.assertNotIn('proof', (self.root / '_site/topic/lessons/0001-a.html').read_text())
+        self.assertNotIn('proof', (self.root / '_site/topic/lessons/0001-a.html').read_text('utf-8'))
 
     def vote(self, vote, stamp='v', answers=(), **extra):
         path = self.root / 'v.txt'
@@ -579,10 +581,10 @@ class LearnTests(unittest.TestCase):
     def test_a_page_seen_without_its_kit_says_so(self):
         self.run_('lesson', 'topic', 'other', 'Other', '--lang', 'en')
         page = self.ws / 'lessons/0002-other.html'
-        self.assertIn('class="nokit"', page.read_text())
-        self.assertNotIn('%UNSTYLED%', page.read_text())
-        self.assertIn('.nokit { display: none; }', (self.root / '_kit/lesson.css').read_text())
-        page.write_text(page.read_text().replace('class="nokit"', ''))
+        self.assertIn('class="nokit"', page.read_text('utf-8'))
+        self.assertNotIn('%UNSTYLED%', page.read_text('utf-8'))
+        self.assertIn('.nokit { display: none; }', (self.root / '_kit/lesson.css').read_text('utf-8'))
+        page.write_text(page.read_text('utf-8').replace('class="nokit"', ''), 'utf-8')
         self.assertIn('no notice for viewers', self.run_('check', str(page))[1])
 
     def test_a_fold_keeps_the_page_and_refuses_cut_sentences(self):
@@ -599,7 +601,7 @@ class LearnTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn('fold-paper.html#level=takeaway&amp;lang=es', out)
             self.assertIn('A &quot;b&quot;', out)
-            self.assertEqual((self.ws / 'assets/fold-paper.html').read_text(), page.read_text())
+            self.assertEqual((self.ws / 'assets/fold-paper.html').read_text('utf-8'), page.read_text('utf-8'))
             self.assertEqual(calls[0], ('get', 'https://example.com', '--json', '--lang', 'es'))
             doc['provenance']['local'] = True
             self.assertEqual(self.run_('fold', 'topic', 'other', 'x')[0], 2)
@@ -635,9 +637,9 @@ class LearnTests(unittest.TestCase):
         page.write_text('<html lang="es"><head></head><body><main>x</main></body></html>')
         self.assertEqual(self.run_('site', 'topic')[0], 0)
         made = self.root / '_site/topic/lessons/0001-a.html'
-        self.assertIn('href="../../index.html"', made.read_text())
+        self.assertIn('href="../../index.html"', made.read_text('utf-8'))
         self.assertTrue((made.parent / '../../index.html').resolve().is_file())
-        self.assertNotIn('index.html', page.read_text())
+        self.assertNotIn('index.html', page.read_text('utf-8'))
 
     def test_a_fold_alone_is_not_the_visual_of_a_lesson(self):
         page = learn.Page()

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Tests for doc2md.py with generated sample files. Run: python3 test_doc2md.py"""
-import hashlib, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, unittest, zipfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name('doc2md.py')
 FILLER = [f'Line {n}: the lighthouse keeper wrote the weather in a blue notebook.' for n in range(12)]
 
-os.environ['PATH'] += ''.join(f':{Path(home) / ".local/bin"}' for home in (Path.home(), os.environ.get('HERMES_HOME')) if home)
+os.environ['PATH'] += ''.join(f'{os.pathsep}{Path(home) / ".local/bin"}' for home in (Path.home(), os.environ.get('HERMES_HOME')) if home)
 
 
 def pdf(path, pages):
@@ -79,7 +79,7 @@ class Doc2mdTest(unittest.TestCase):
                     'DOC_PRIVATE_DIR': str(self.tmp / 'ram')}
 
     def run_script(self, *args, code=0):
-        result = subprocess.run([sys.executable, SCRIPT, *map(str, args)], env=self.env, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, SCRIPT, *map(str, args)], env=self.env, capture_output=True, encoding='utf-8')
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return result.stdout
 
@@ -100,8 +100,8 @@ class Doc2mdTest(unittest.TestCase):
         self.assertIn(str(saved), out)
         self.assertIn('pages: 2', out)
         self.assertNotIn('lighthouse', out)
-        text = saved.read_text()
-        self.assertIn(f'source: "{source}"', text)
+        text = saved.read_text('utf-8')
+        self.assertIn(f'source: {json.dumps(str(source))}', text)
         self.assertLess(text.index('<!-- page 2 -->'), text.index('Chapter two'))
         stamp = saved.stat().st_mtime_ns
         self.assertIn('reused', self.run_script(source))
@@ -115,7 +115,7 @@ class Doc2mdTest(unittest.TestCase):
         pdf(source, [scan(text, 1, self.tmp), FILLER, []])
         before = self.fingerprint(source)
         out = self.run_script(source)
-        body = self.saved()[0].read_text()
+        body = self.saved()[0].read_text('utf-8')
         first = body.split('<!-- page 1 -->')[1].split('<!-- page 2 -->')[0]
         self.assertGreater(first.count('lighthouse keeper'), 9)
         self.assertRegex(out, r'OCR.*pages? 1\b')
@@ -130,6 +130,7 @@ class Doc2mdTest(unittest.TestCase):
         self.assertEqual(self.saved(), [])
         self.assertIn('no text', self.run_script('--slow', source, code=1))
 
+    @unittest.skipIf(os.name == 'nt', 'needs a shell script as tesseract, and SIGTERM')
     def test_unreadable_page_is_flagged_and_stopping_cleans_up(self):
         fake = self.tmp / 'bin'
         fake.mkdir()
@@ -151,7 +152,11 @@ class Doc2mdTest(unittest.TestCase):
 
     def test_office_files(self):
         docx(self.docs / 'notes.docx', ['Harbour report', 'The tide was high.'])
-        python = Path(shutil.which('markitdown')).resolve().with_name('python')
+        if os.name == 'nt':   # uv leaves a launcher there, not a link
+            tools = subprocess.run(['uv', 'tool', 'dir'], capture_output=True, encoding='utf-8', check=True).stdout.strip()
+            python = Path(tools) / 'markitdown/Scripts/python.exe'
+        else:
+            python = Path(shutil.which('markitdown')).resolve().with_name('python')
         subprocess.run([python, '-c', '''
 import sys, openpyxl, pptx
 book = openpyxl.Workbook(); book.active.title = "Tides"; book.active.append(["day", "height"]); book.active.append([1, 42])
@@ -163,7 +168,7 @@ deck.save(sys.argv[1] + "/deck.pptx")
 ''', self.docs], check=True)
         before = {p: self.fingerprint(p) for p in self.docs.iterdir()}
         out = self.run_script(self.docs)
-        text = {p.name.split('--')[0]: p.read_text() for p in self.saved()}
+        text = {p.name.split('--')[0]: p.read_text('utf-8') for p in self.saved()}
         self.assertIn('The tide was high.', text['notes'])
         self.assertRegex(text['tides'], r'(?s)Tides.*\| 1 \| 42 \|')
         self.assertLess(text['deck'].index('<!-- page 2 -->'), text['deck'].index('Second slide'))
@@ -179,11 +184,11 @@ deck.save(sys.argv[1] + "/deck.pptx")
         source.rename(moved)
         self.assertIn('reused', self.run_script(moved))
         [saved] = self.saved()
-        self.assertIn(f'source: "{moved}"', saved.read_text())
+        self.assertIn(f'source: {json.dumps(str(moved))}', saved.read_text('utf-8'))
         pdf(moved, [['Second edition'] + FILLER])
         self.run_script(moved)
         [saved] = self.saved()
-        self.assertIn('Second edition', saved.read_text())
+        self.assertIn('Second edition', saved.read_text('utf-8'))
 
     def test_private_documents_never_reach_the_library(self):
         folder = self.docs / 'Private'
@@ -194,8 +199,9 @@ deck.save(sys.argv[1] + "/deck.pptx")
         self.assertEqual(self.saved(), [])
         [copy] = (self.tmp / 'ram').rglob('*.md')
         self.assertIn(str(copy), out)
-        self.assertEqual(copy.stat().st_mode & 0o77, 0)
-        self.assertEqual((self.tmp / 'ram').stat().st_mode & 0o77, 0)
+        if os.name != 'nt':
+            self.assertEqual(copy.stat().st_mode & 0o77, 0)
+            self.assertEqual((self.tmp / 'ram').stat().st_mode & 0o77, 0)
         self.run_script('--clean')
         self.assertEqual(list((self.tmp / 'ram').rglob('*.md')), [])
 

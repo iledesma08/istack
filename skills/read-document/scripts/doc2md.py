@@ -22,7 +22,7 @@ LOW_CONFIDENCE = 75
 OCR_TIMEOUT = float(os.environ.get('DOC_OCR_TIMEOUT', 120))   # seconds for one page; noise can keep tesseract busy
 RUNNING = set()
 # Agents started as services often lack these folders in PATH.
-os.environ['PATH'] += ''.join(f':{Path(home) / ".local/bin"}' for home in (Path.home(), os.environ.get('HERMES_HOME')) if home)
+os.environ['PATH'] += ''.join(f'{os.pathsep}{Path(home) / ".local/bin"}' for home in (Path.home(), os.environ.get('HERMES_HOME')) if home)
 MATH = re.compile(r'[∂∇∫∬∮∑∏√∞≈≠≤≥±∈∀∃⊗⊕α-ωΓΔΘΛΞΠΣΦΨΩ\U0001D400-\U0001D7FF\ue000-\uf8ff]')
 
 
@@ -36,8 +36,9 @@ class Decision(Exception):
 
 def run(*command):
     try:
-        process = subprocess.Popen([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                   errors='replace', env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
+        process = subprocess.Popen([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   encoding='utf-8', errors='replace',
+                                   env={**os.environ, 'OMP_THREAD_LIMIT': '1', 'PYTHONUTF8': '1'})
     except FileNotFoundError:
         raise Problem(f'{command[0]} is not installed. install_tools.sh, next to this script, installs it without root') from None
     RUNNING.add(process)
@@ -101,8 +102,8 @@ def ocr_page(source, number, languages, tmp):
     run('pdftoppm', '-gray', '-scale-to', '3500', '-f', number, '-l', number, '-singlefile', source, base)
     try:
         run('tesseract', image, base, '-l', languages, '--psm', '1', '-c', 'preserve_interword_spaces=1', 'txt', 'tsv')
-        text = base.with_suffix('.txt').read_text(errors='replace').replace('\f', '')
-        rows = csv.DictReader(io.StringIO(base.with_suffix('.tsv').read_text(errors='replace')),
+        text = base.with_suffix('.txt').read_text('utf-8', errors='replace').replace('\f', '')
+        rows = csv.DictReader(io.StringIO(base.with_suffix('.tsv').read_text('utf-8', errors='replace')),
                               delimiter='\t', quoting=csv.QUOTE_NONE)
         scores = [float(r['conf']) for r in rows if (r['text'] or '').strip() and float(r['conf']) >= 0]
     except Problem:
@@ -231,6 +232,10 @@ def saved_copy(digest):
 
 def private_dir():
     chosen = os.environ.get('DOC_PRIVATE_DIR')
+    if os.name == 'nt':   # no folder in memory; the user's temporary folder is closed to other users
+        path = Path(chosen or f'{tempfile.gettempdir()}/doc2md-private')
+        path.mkdir(exist_ok=True)
+        return path
     if not chosen:
         memory = [os.environ.get('XDG_RUNTIME_DIR'), f'/run/user/{os.getuid()}', '/dev/shm', tempfile.gettempdir()]
         base = next(d for d in memory if d and os.access(d, os.W_OK))
@@ -316,6 +321,8 @@ def main():
     parser.add_argument('--force', action='store_true', help='convert again')
     parser.add_argument('--clean', action='store_true', help='delete the private copies')
     options = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):   # Windows would use a code page that lacks many characters
+        stream.reconfigure(encoding='utf-8')
     if not options.paths and not options.clean:
         parser.error('give at least one file or folder')
     signal.signal(signal.SIGTERM, stop)

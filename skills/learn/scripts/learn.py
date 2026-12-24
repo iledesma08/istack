@@ -109,14 +109,25 @@ def save_all(stores):
 @contextmanager
 def one_writer(root):
     """Two agents or two pastes at once must not overwrite each other's results."""
-    try:
-        import fcntl
-    except ImportError:  # Windows
-        yield
-        return
     with open(root / '.lock', 'w') as file:
-        fcntl.flock(file, fcntl.LOCK_EX)
-        yield
+        try:
+            import fcntl
+        except ImportError:  # Windows
+            import msvcrt
+            while True:
+                try:
+                    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except PermissionError:  # another process has it
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            fcntl.flock(file, fcntl.LOCK_EX)
+            yield
 
 
 def deadline(ws):
@@ -636,6 +647,10 @@ def find_browser():
         found = sorted(p for p in cache.glob(pattern) if os.access(p, os.X_OK) and p.is_file())
         if found:
             return str(found[-1])
+    for base in filter(None, map(os.environ.get, ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'))):  # Windows
+        chrome = Path(base) / 'Google/Chrome/Application/chrome.exe'
+        if chrome.is_file():
+            return str(chrome)
     return next((shutil.which(n) for n in ('google-chrome', 'chromium', 'chromium-browser') if shutil.which(n)), None)
 
 
@@ -644,7 +659,7 @@ def browse(browser, url, *flags):
         return subprocess.run([browser, '--headless', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars',
                                '--allow-file-access-from-files', f'--user-data-dir={profile}',
                                '--virtual-time-budget=4000', *flags, url],
-                              capture_output=True, text=True, timeout=90)
+                              capture_output=True, encoding='utf-8', errors='replace', timeout=90)
 
 
 def cmd_check(root, args):
@@ -704,7 +719,7 @@ def check_page(root, lesson, args, problems):
     if not browser:
         print('SKIPPED browser check: no Chrome or Chromium. Set CHROME_PATH, or open the lesson and look.')
     else:
-        shots = Path(args.shots or tempfile.mkdtemp(prefix='learn-shots-'))
+        shots = Path(args.shots or tempfile.mkdtemp(prefix='learn-shots-')).resolve()  # Chrome on Windows needs the whole path
         shots.mkdir(parents=True, exist_ok=True)
         def look(name, width, theme):
             shot = shots / f'{lesson.stem}-{name}.png'
@@ -1377,4 +1392,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    for stream in (sys.stdout, sys.stderr):  # Windows would use a code page that lacks many characters
+        stream.reconfigure(encoding='utf-8')
     sys.exit(main())

@@ -30,7 +30,7 @@ The skill only runs when you call it. Your topics are plain files in `~/learning
 
 ## Requirements
 
-- Python 3.9 or newer. There are no packages to install. It has been used on Linux only.
+- Python 3.9 or newer. There are no packages to install. It has been used on Linux and Windows 11.
 - Chrome or Chromium, so the agent can check each lesson and look at it before you do. If it is not found, set `CHROME_PATH`.
 
 Optional:
