@@ -4,7 +4,8 @@
 
 | Task | Trigger | Route | Coord Skills | Child Skills (inject `SKILL.md` path) |
 | :--- | :--- | :--- | :--- | :--- |
-| `TASK-VIDEO-SCRIPT` | Hook, script, beats and dialogue | `complex` | Supply audience, runtime and sources | `research` for factual claims |
+| `TASK-VIDEO-RESEARCH` | Lore, sources and fact-check of a script's claims | `scout` | Supply the script or question and known sources | `research` |
+| `TASK-VIDEO-SCRIPT` | Hook, script, beats and dialogue | `complex` | Supply audience, runtime and checked sources | None |
 | `TASK-VIDEO-ART` | Storyboard, character sheets, composition and covers | `complex --needs image` | Supply approved references | `papercraft` for paper scenes |
 | `TASK-VIDEO-MOTION` | New or redesigned scene code, camera, transitions and variant previews | `complex --needs image` | Pin approved assets and shot timings | `papercraft` for paper scenes, `verification-before-completion` |
 | `TASK-VIDEO-AUDIO` | Voice direction, music, effects, mix and caption design | `complex --needs audio` | Supply approved script and voice choices | Matching audio skill when used, `verification-before-completion` |
