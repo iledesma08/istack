@@ -23,7 +23,7 @@ Or clone `iledesma08/istack` and copy or link `skills/autonomous-model-routing` 
 
 1. In `policy.json`, edit the `families` of each lane. These are the models the agent may use. Versions are left out on purpose: `claude-opus` means the newest Opus that T3 Code lists.
 2. Set `floor` for each role. It is the lowest Artificial Analysis Intelligence Index you accept for that work.
-3. Set `costFactor` for a lane when you know what your plan charges per dollar of list-price usage. OpenCode Go is 0.17, because 10 USD cover 60 USD of DeepSeek. `agentrouter/*` and `ccad/*` are custom providers from my OpenCode config and will not exist in yours; `ccad` is a university service for non-commercial work only.
+3. Set `costFactor` for a lane when you know what your plan charges per dollar of list-price usage. OpenCode Go is 0.1, because 10 USD cover 100 USD of DeepSeek. `agentrouter/*` and `ccad/*` are custom providers from my OpenCode config and will not exist in yours; `ccad` is a university service for non-commercial work only.
 4. To have the agent use it without being asked, add a line to your `AGENTS.md` or `CLAUDE.md`:
 
    > For non-trivial work, route per the `autonomous-model-routing` skill and dispatch with `delegate_task`.

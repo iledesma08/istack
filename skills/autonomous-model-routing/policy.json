@@ -24,16 +24,16 @@
       "label": "opencode-go",
       "models": "^opencode-go/(?!.*-free$)",
       "windows": "^go_",
-      "families": ["deepseek-flash"],
-      "costFactor": 0.17,
-      "why": "OpenCode Go: 10 USD a month cover 60 USD of DeepSeek at list price"
+      "families": ["deepseek-flash", "muse-ember"],
+      "costFactor": 0.1,
+      "why": "OpenCode Go: 10 USD a month cover 100 USD of DeepSeek at list price (Muse Ember: 60 USD)"
     },
     {
       "provider": "opencode",
       "label": "opencode free",
       "models": "^opencode(-go)?/.*-free$",
       "windows": "^(?!go_)",
-      "families": ["deepseek-flash", "muse-ember", "subq-savant"],
+      "families": ["deepseek-flash", "muse-ember"],
       "costFactor": 0
     },
     {
